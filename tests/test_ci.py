@@ -568,6 +568,13 @@ def test_withdrawal_flip_that_also_changes_the_date_fails(repo: Repo):
     assert any("frontmatter of an ADR on main may change only" in p for p in repo.check())
 
 
+def test_withdrawal_flip_to_a_bare_https_scheme_fails(repo: Repo):
+    repo.write(OLD, adr(1, status="withdrawn", withdrawn_by="https://"))
+    repo.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in repo.check())
+
+
 def test_withdrawn_back_to_accepted_fails(tmp_path: Path):
     r = Repo(tmp_path)
     r.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
