@@ -9,6 +9,7 @@ from pathlib import Path
 from adr_check.adr import (
     AdrFile,
     is_candidate,
+    is_withdrawn_by,
     number_of,
     parse_text,
     slug_of,
@@ -109,14 +110,24 @@ def _frontmatter_change_allowed(
     old: dict[str, object], new: dict[str, object], renumbered: dict[int, int]
 ) -> bool:
     keys = old.keys() | new.keys()
-    flip_keys = {"status", "superseded_by"}
-    rest_same = all(old.get(k) == new.get(k) for k in keys - flip_keys)
+    supersede_keys = {"status", "superseded_by"}
+    rest_same = all(old.get(k) == new.get(k) for k in keys - supersede_keys)
     if (
         rest_same
         and old.get("status") == "accepted"
         and new.get("status") == "superseded"
         and old.get("superseded_by") is None
         and isinstance(new.get("superseded_by"), int)
+    ):
+        return True
+    withdraw_keys = {"status", "withdrawn_by"}
+    rest_same = all(old.get(k) == new.get(k) for k in keys - withdraw_keys)
+    if (
+        rest_same
+        and old.get("status") == "accepted"
+        and new.get("status") == "withdrawn"
+        and old.get("withdrawn_by") is None
+        and is_withdrawn_by(new.get("withdrawn_by"))
     ):
         return True
     pointer_keys = {"supersedes", "superseded_by"}
@@ -199,6 +210,13 @@ def check_against_base(
                     f"{new_path}: number {number:04d} is already used on {base_ref} by "
                     f"{', '.join(tip_numbers[number])}. Renumber this ADR"
                 )
+            if letter == "A" and not (repo / new_path).is_symlink():
+                added = _read(repo, new_path)
+                if added.meta is not None and added.meta.status == "withdrawn":
+                    problems.append(
+                        f"{new_path}: an ADR added on the branch cannot be `withdrawn`. "
+                        f"Withdrawal applies only to an ADR accepted on {base_ref}"
+                    )
         elif letter == "M" and not (repo / new_path).is_symlink():
             problems.extend(_modified_problems(repo, merge_base, new_path, labels, renumbered))
         if letter not in "ADRM":
@@ -228,7 +246,7 @@ def _modified_problems(
         if not _frontmatter_change_allowed(old.raw, new.raw, renumbered):
             problems.append(
                 f"{path}: frontmatter of an ADR on main may change only from `accepted` to "
-                "`superseded` with `superseded_by`, or to retarget a renumbered ADR. The "
-                f"`{CORRECTION_LABEL}` label does not allow it"
+                "`superseded` with `superseded_by` or to `withdrawn` with `withdrawn_by`, or to "
+                f"retarget a renumbered ADR. The `{CORRECTION_LABEL}` label does not allow it"
             )
     return problems

@@ -21,18 +21,24 @@ These checks need only the files in front of you. They run in both modes.
 
 - **Filename.** `NNNN-kebab-title.md`: four digits, then lowercase words joined by hyphens, for
   example `0007-use-managed-identities.md`.
-- **Frontmatter.** A YAML block between `---` lines holding exactly four keys, and no others:
-  - `status`: one of `proposed`, `accepted`, `rejected` or `superseded`.
+- **Frontmatter.** A YAML block between `---` lines holding the four required keys, and no others
+  except `withdrawn_by` on a `withdrawn` ADR:
+  - `status`: one of `proposed`, `accepted`, `rejected`, `superseded` or `withdrawn`.
   - `date`: an ISO date such as `2026-03-12`.
   - `supersedes`: a list of ADR numbers, such as `[7]`, or empty.
   - `superseded_by`: one ADR number, or empty.
+  - `withdrawn_by`: the URL of the issue or pull request that now records the choice, such as
+    `https://github.com/agentic-delivery-au/skills/issues/151`. It must start with `https://` and
+    have a host after it. Required when the status is `withdrawn`, and not allowed on any other
+    status.
 - **Title.** An H1 of the form `# 0007. Title`, where the number matches the filename.
 - **Sections.** Four H2 headings: `## Context`, `## Considered options`, `## Decision` and
   `## Consequences`. Headings inside code fences and HTML comments do not count.
 - **Supersession links.** They must agree in both directions. If `0009` supersedes `0007`, then
   `0007` has `status: superseded` and `superseded_by: 9`. An ADR with `superseded_by` must have
-  `status: superseded`, and a `superseded` ADR must name its successor. A link to a missing ADR, to
-  the ADR itself, or to a rejected successor fails.
+  `status: superseded`, and a `superseded` ADR must name its successor. A `superseded` ADR may name
+  a `withdrawn` successor, but a `withdrawn` ADR has no `superseded_by` and cannot itself be
+  superseded. A link to a missing ADR, to the ADR itself, or to a rejected successor fails.
 - **Duplicate numbers.** Two files may not share a number. A `supersedes` or `superseded_by` that
   names a number two ADRs share also fails, because it is ambiguous.
 
@@ -42,9 +48,11 @@ These checks need only the files in front of you. They run in both modes.
 are a record of what the team knew at the time, so they stay put.
 
 - **Merged ADRs are immutable.** The body of an ADR on the base branch may not change, and the
-  frontmatter may change only from `accepted` to `superseded` with `superseded_by` set. A pull
-  request labelled `adr-correction` may fix a typo or a link in the body. The label does not allow a
-  frontmatter change.
+  frontmatter may change only from `accepted` to `superseded` with `superseded_by` set, or from
+  `accepted` to `withdrawn` with `withdrawn_by` set. No other move into or out of `withdrawn` is
+  allowed, except that a `proposed` ADR may still become `withdrawn`. A pull request labelled
+  `adr-correction` may fix a typo or a link in the body. The label does not allow a frontmatter
+  change.
 - **`proposed` ADRs may change.** A `proposed` ADR on the base branch is not settled, so these rules
   do not protect it.
 - **No deletions or renames.** ADRs are never deleted, and never renamed. The one exception is the

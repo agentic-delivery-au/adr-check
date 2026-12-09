@@ -538,3 +538,70 @@ def test_an_accepted_adr_on_main_that_is_not_utf8_is_not_blamed_once_re_encoded(
 
     assert not any("not valid UTF-8" in p for p in problems)
     assert repo.check(labels=["adr-correction"]) == []
+
+
+WITHDRAWN_BY = "https://github.com/agentic-delivery-au/skills/issues/151"
+
+
+def test_withdrawal_flip_passes(repo: Repo):
+    repo.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    repo.commit()
+
+    assert repo.check_all() == []
+
+
+def test_withdrawal_flip_with_a_body_change_fails(repo: Repo):
+    text = adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY).replace(
+        "The situation.", "Rewritten."
+    )
+    repo.write(OLD, text)
+    repo.commit()
+
+    assert any("body of an ADR on main never changes" in p for p in repo.check())
+
+
+def test_withdrawal_flip_that_also_changes_the_date_fails(repo: Repo):
+    text = adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY).replace("2026-03-12", "2026-05-05")
+    repo.write(OLD, text)
+    repo.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in repo.check())
+
+
+def test_withdrawal_flip_to_a_bare_https_scheme_fails(repo: Repo):
+    repo.write(OLD, adr(1, status="withdrawn", withdrawn_by="https://"))
+    repo.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in repo.check())
+
+
+def test_withdrawn_back_to_accepted_fails(tmp_path: Path):
+    r = Repo(tmp_path)
+    r.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    r.commit("base")
+    r.branch()
+    r.write(OLD, adr(1))
+    r.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in r.check())
+
+
+def test_an_adr_added_as_withdrawn_fails(repo: Repo):
+    repo.write(NEW, adr(2, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    repo.commit()
+
+    problems = repo.check()
+
+    assert len(problems) == 1
+    assert "an ADR added on the branch cannot be `withdrawn`" in problems[0]
+
+
+def test_a_proposed_adr_on_main_may_become_withdrawn(tmp_path: Path):
+    r = Repo(tmp_path)
+    r.write(OLD, adr(1, status="proposed"))
+    r.commit("base")
+    r.branch()
+    r.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    r.commit()
+
+    assert r.check_all() == []
