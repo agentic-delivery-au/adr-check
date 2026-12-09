@@ -452,7 +452,9 @@ def test_withdrawn_with_a_url_passes():
     assert parse(7, adr(7, status="withdrawn", withdrawn_by=WITHDRAWN_BY))[1] == []
 
 
-@pytest.mark.parametrize("value", [None, "", "http://example.com/x", "example.com/x"])
+@pytest.mark.parametrize(
+    "value", [None, "", "http://example.com/x", "example.com/x", "https://", "https:// "]
+)
 def test_withdrawn_needs_a_non_empty_https_url(value: str | None):
     problems = parse(7, adr(7, status="withdrawn", withdrawn_by=value))[1]
 
@@ -461,6 +463,14 @@ def test_withdrawn_needs_a_non_empty_https_url(value: str | None):
 
 def test_withdrawn_by_on_an_accepted_adr_fails():
     problems = parse(7, adr(7, withdrawn_by=WITHDRAWN_BY))[1]
+
+    assert any("`withdrawn_by` is set" in p and "accepted" in p for p in problems)
+
+
+def test_an_empty_withdrawn_by_key_on_an_accepted_adr_fails():
+    text = adr(7).replace("superseded_by:", "withdrawn_by:\nsuperseded_by:", 1)
+
+    problems = parse(7, text)[1]
 
     assert any("`withdrawn_by` is set" in p and "accepted" in p for p in problems)
 

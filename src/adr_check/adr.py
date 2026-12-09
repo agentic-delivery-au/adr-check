@@ -89,6 +89,13 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def is_withdrawn_by(value: object) -> bool:
+    """Return whether `value` is an https URL with a host after the scheme."""
+    if not isinstance(value, str) or not value.startswith("https://"):
+        return False
+    return bool(value.removeprefix("https://").strip())
+
+
 def _validate_meta(raw: dict[str, object]) -> tuple[Meta | None, list[str]]:
     problems: list[str] = []
     for key in REQUIRED_KEYS:
@@ -133,11 +140,11 @@ def _validate_meta(raw: dict[str, object]) -> tuple[Meta | None, list[str]]:
 
     withdrawn_by = raw.get("withdrawn_by")
     if status == "withdrawn":
-        if not isinstance(withdrawn_by, str) or not withdrawn_by.startswith("https://"):
+        if not is_withdrawn_by(withdrawn_by):
             problems.append(
                 "`status: withdrawn` needs `withdrawn_by`, a URL starting with https://"
             )
-    elif withdrawn_by is not None:
+    elif "withdrawn_by" in raw:
         problems.append(f"`withdrawn_by` is set, so `status` must be `withdrawn`, not {status!r}")
 
     if problems or parsed is None or not isinstance(status, str):

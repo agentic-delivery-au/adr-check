@@ -48,7 +48,7 @@ def adr(
         title=title,
     )
     if withdrawn_by is not None:
-        text = text.replace("superseded_by:", f"withdrawn_by: {withdrawn_by}\nsuperseded_by:", 1)
+        text = text.replace("superseded_by:", f'withdrawn_by: "{withdrawn_by}"\nsuperseded_by:', 1)
     return text
 
 

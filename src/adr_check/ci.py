@@ -9,6 +9,7 @@ from pathlib import Path
 from adr_check.adr import (
     AdrFile,
     is_candidate,
+    is_withdrawn_by,
     number_of,
     parse_text,
     slug_of,
@@ -121,14 +122,12 @@ def _frontmatter_change_allowed(
         return True
     withdraw_keys = {"status", "withdrawn_by"}
     rest_same = all(old.get(k) == new.get(k) for k in keys - withdraw_keys)
-    withdrawn_by = new.get("withdrawn_by")
     if (
         rest_same
         and old.get("status") == "accepted"
         and new.get("status") == "withdrawn"
         and old.get("withdrawn_by") is None
-        and isinstance(withdrawn_by, str)
-        and withdrawn_by.startswith("https://")
+        and is_withdrawn_by(new.get("withdrawn_by"))
     ):
         return True
     pointer_keys = {"supersedes", "superseded_by"}
@@ -211,6 +210,13 @@ def check_against_base(
                     f"{new_path}: number {number:04d} is already used on {base_ref} by "
                     f"{', '.join(tip_numbers[number])}. Renumber this ADR"
                 )
+            if letter == "A" and not (repo / new_path).is_symlink():
+                added = _read(repo, new_path)
+                if added.meta is not None and added.meta.status == "withdrawn":
+                    problems.append(
+                        f"{new_path}: an ADR added on the branch cannot be `withdrawn`. "
+                        f"Withdrawal applies only to an ADR accepted on {base_ref}"
+                    )
         elif letter == "M" and not (repo / new_path).is_symlink():
             problems.extend(_modified_problems(repo, merge_base, new_path, labels, renumbered))
         if letter not in "ADRM":

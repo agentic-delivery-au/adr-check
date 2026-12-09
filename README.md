@@ -28,8 +28,9 @@ These checks need only the files in front of you. They run in both modes.
   - `supersedes`: a list of ADR numbers, such as `[7]`, or empty.
   - `superseded_by`: one ADR number, or empty.
   - `withdrawn_by`: the URL of the issue or pull request that now records the choice, such as
-    `https://github.com/agentic-delivery-au/skills/issues/151`. Required and non-empty when the
-    status is `withdrawn`, and not allowed on any other status.
+    `https://github.com/agentic-delivery-au/skills/issues/151`. It must start with `https://` and
+    have a host after it. Required when the status is `withdrawn`, and not allowed on any other
+    status.
 - **Title.** An H1 of the form `# 0007. Title`, where the number matches the filename.
 - **Sections.** Four H2 headings: `## Context`, `## Considered options`, `## Decision` and
   `## Consequences`. Headings inside code fences and HTML comments do not count.
@@ -49,8 +50,9 @@ are a record of what the team knew at the time, so they stay put.
 - **Merged ADRs are immutable.** The body of an ADR on the base branch may not change, and the
   frontmatter may change only from `accepted` to `superseded` with `superseded_by` set, or from
   `accepted` to `withdrawn` with `withdrawn_by` set. No other move into or out of `withdrawn` is
-  allowed. A pull request labelled `adr-correction` may fix a typo or a link in the body. The label
-  does not allow a frontmatter change.
+  allowed, except that a `proposed` ADR may still become `withdrawn`. A pull request labelled
+  `adr-correction` may fix a typo or a link in the body. The label does not allow a frontmatter
+  change.
 - **`proposed` ADRs may change.** A `proposed` ADR on the base branch is not settled, so these rules
   do not protect it.
 - **No deletions or renames.** ADRs are never deleted, and never renamed. The one exception is the

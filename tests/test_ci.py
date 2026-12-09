@@ -577,3 +577,24 @@ def test_withdrawn_back_to_accepted_fails(tmp_path: Path):
     r.commit()
 
     assert any("frontmatter of an ADR on main may change only" in p for p in r.check())
+
+
+def test_an_adr_added_as_withdrawn_fails(repo: Repo):
+    repo.write(NEW, adr(2, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    repo.commit()
+
+    problems = repo.check()
+
+    assert len(problems) == 1
+    assert "an ADR added on the branch cannot be `withdrawn`" in problems[0]
+
+
+def test_a_proposed_adr_on_main_may_become_withdrawn(tmp_path: Path):
+    r = Repo(tmp_path)
+    r.write(OLD, adr(1, status="proposed"))
+    r.commit("base")
+    r.branch()
+    r.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    r.commit()
+
+    assert r.check_all() == []
