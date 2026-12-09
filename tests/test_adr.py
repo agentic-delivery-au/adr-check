@@ -208,6 +208,18 @@ def test_a_comment_opener_inside_a_fence_is_literal():
     assert parse(7, text)[1] == []
 
 
+def test_a_fence_line_with_an_inline_comment_does_not_close_the_fence():
+    text = adr(7).replace("## Decision\n", "```\n```<!-- x -->\n## Decision\n```\n")
+
+    assert any("missing the `## Decision` section" in p for p in parse(7, text)[1])
+
+
+def test_a_fence_line_with_an_inline_comment_still_opens_a_fence():
+    text = adr(7).replace("## Decision\n", "```<!-- x -->\n## Decision\n")
+
+    assert any("missing the `## Decision` section" in p for p in parse(7, text)[1])
+
+
 @pytest.mark.parametrize("opener", ["<!-->", "<!--->"])
 def test_a_comment_that_closes_on_its_opening_line_hides_nothing(opener: str):
     text = adr(7).replace("## Context\n", f"{opener}\n## Context\n")
