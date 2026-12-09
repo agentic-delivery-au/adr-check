@@ -9,8 +9,9 @@ from pathlib import Path
 
 import yaml
 
-STATUSES = ("proposed", "accepted", "rejected", "superseded")
-KEYS = ("status", "date", "supersedes", "superseded_by")
+STATUSES = ("proposed", "accepted", "rejected", "superseded", "withdrawn")
+KEYS = ("status", "date", "supersedes", "superseded_by", "withdrawn_by")
+REQUIRED_KEYS = KEYS[:4]
 SECTIONS = ("Context", "Considered options", "Decision", "Consequences")
 
 _FILENAME = re.compile(r"^(\d{4})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
@@ -27,6 +28,7 @@ class Meta:
     date: date
     supersedes: tuple[int, ...]
     superseded_by: int | None
+    withdrawn_by: str | None
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,7 @@ def _is_int(value: object) -> bool:
 
 def _validate_meta(raw: dict[str, object]) -> tuple[Meta | None, list[str]]:
     problems: list[str] = []
-    for key in KEYS:
+    for key in REQUIRED_KEYS:
         if key not in raw:
             problems.append(f"frontmatter is missing the key `{key}`")
     problems.extend(
@@ -129,10 +131,20 @@ def _validate_meta(raw: dict[str, object]) -> tuple[Meta | None, list[str]]:
     if superseded_by is not None and not _is_int(superseded_by):
         problems.append("`superseded_by` must be one ADR number such as 15, or empty")
 
+    withdrawn_by = raw.get("withdrawn_by")
+    if status == "withdrawn":
+        if not isinstance(withdrawn_by, str) or not withdrawn_by.startswith("https://"):
+            problems.append(
+                "`status: withdrawn` needs `withdrawn_by`, a URL starting with https://"
+            )
+    elif withdrawn_by is not None:
+        problems.append(f"`withdrawn_by` is set, so `status` must be `withdrawn`, not {status!r}")
+
     if problems or parsed is None or not isinstance(status, str):
         return None, problems
     by = superseded_by if isinstance(superseded_by, int) else None
-    return Meta(status, parsed, supersedes, by), []
+    withdrawn_url = withdrawn_by if isinstance(withdrawn_by, str) else None
+    return Meta(status, parsed, supersedes, by, withdrawn_url), []
 
 
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -197,7 +209,7 @@ def parse_text(path: str, text: str) -> tuple[AdrFile, list[str]]:
                 meta, meta_problems = _validate_meta(raw)
                 problems.extend(meta_problems)
             else:
-                problems.append("frontmatter must be a mapping of the four keys")
+                problems.append("frontmatter must be a mapping of the allowed keys")
 
     problems.extend(_check_body(number, body))
     return AdrFile(path, name, number, raw, meta, body), [f"{path}: {p}" for p in problems]
@@ -328,7 +340,8 @@ def _check_successor(
 def check_no_proposed(files: list[AdrFile]) -> list[str]:
     """Fail every ADR still `proposed`, for a run that merges to main."""
     return [
-        f"{adr.path}: `status: proposed` cannot reach main. Set accepted, rejected or superseded"
+        f"{adr.path}: `status: proposed` cannot reach main. "
+        "Set accepted, rejected, superseded or withdrawn"
         for adr in files
         if adr.meta is not None and adr.meta.status == "proposed"
     ]

@@ -538,3 +538,42 @@ def test_an_accepted_adr_on_main_that_is_not_utf8_is_not_blamed_once_re_encoded(
 
     assert not any("not valid UTF-8" in p for p in problems)
     assert repo.check(labels=["adr-correction"]) == []
+
+
+WITHDRAWN_BY = "https://github.com/agentic-delivery-au/skills/issues/151"
+
+
+def test_withdrawal_flip_passes(repo: Repo):
+    repo.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    repo.commit()
+
+    assert repo.check_all() == []
+
+
+def test_withdrawal_flip_with_a_body_change_fails(repo: Repo):
+    text = adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY).replace(
+        "The situation.", "Rewritten."
+    )
+    repo.write(OLD, text)
+    repo.commit()
+
+    assert any("body of an ADR on main never changes" in p for p in repo.check())
+
+
+def test_withdrawal_flip_that_also_changes_the_date_fails(repo: Repo):
+    text = adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY).replace("2026-03-12", "2026-05-05")
+    repo.write(OLD, text)
+    repo.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in repo.check())
+
+
+def test_withdrawn_back_to_accepted_fails(tmp_path: Path):
+    r = Repo(tmp_path)
+    r.write(OLD, adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY))
+    r.commit("base")
+    r.branch()
+    r.write(OLD, adr(1))
+    r.commit()
+
+    assert any("frontmatter of an ADR on main may change only" in p for p in r.check())

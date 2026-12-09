@@ -415,7 +415,7 @@ def test_proposed_fails_when_merging_to_main():
 
     assert problems == [
         "docs/adr/0001-a-decision.md: `status: proposed` cannot reach main. "
-        "Set accepted, rejected or superseded"
+        "Set accepted, rejected, superseded or withdrawn"
     ]
 
 
@@ -443,3 +443,47 @@ def test_key_beyond_the_four_fails():
     text = adr(7).replace("supersedes: []", "supersedes: []\nticket: ABC-1")
 
     assert any("`ticket`" in p and "status, date, supersedes" in p for p in parse(7, text)[1])
+
+
+WITHDRAWN_BY = "https://github.com/agentic-delivery-au/skills/issues/151"
+
+
+def test_withdrawn_with_a_url_passes():
+    assert parse(7, adr(7, status="withdrawn", withdrawn_by=WITHDRAWN_BY))[1] == []
+
+
+@pytest.mark.parametrize("value", [None, "", "http://example.com/x", "example.com/x"])
+def test_withdrawn_needs_a_non_empty_https_url(value: str | None):
+    problems = parse(7, adr(7, status="withdrawn", withdrawn_by=value))[1]
+
+    assert any("`status: withdrawn` needs `withdrawn_by`" in p for p in problems)
+
+
+def test_withdrawn_by_on_an_accepted_adr_fails():
+    problems = parse(7, adr(7, withdrawn_by=WITHDRAWN_BY))[1]
+
+    assert any("`withdrawn_by` is set" in p and "accepted" in p for p in problems)
+
+
+def test_withdrawn_with_superseded_by_fails():
+    old = adr(1, status="withdrawn", superseded_by=2, withdrawn_by=WITHDRAWN_BY)
+
+    problems = check_tree(tree((1, old), (2, adr(2, supersedes=[1]))))
+
+    assert any("`superseded_by` is set, so `status` must be `superseded`" in p for p in problems)
+
+
+def test_withdrawn_successor_passes():
+    old = adr(1, status="superseded", superseded_by=2)
+    new = adr(2, status="withdrawn", supersedes=[1], withdrawn_by=WITHDRAWN_BY)
+
+    assert check_tree(tree((1, old), (2, new))) == []
+
+
+def test_superseding_a_withdrawn_adr_fails():
+    old = adr(1, status="withdrawn", withdrawn_by=WITHDRAWN_BY)
+    new = adr(2, supersedes=[1])
+
+    problems = check_tree(tree((1, old), (2, new)))
+
+    assert any("supersedes 0001" in p and "must have `status: superseded`" in p for p in problems)

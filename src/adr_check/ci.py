@@ -109,14 +109,26 @@ def _frontmatter_change_allowed(
     old: dict[str, object], new: dict[str, object], renumbered: dict[int, int]
 ) -> bool:
     keys = old.keys() | new.keys()
-    flip_keys = {"status", "superseded_by"}
-    rest_same = all(old.get(k) == new.get(k) for k in keys - flip_keys)
+    supersede_keys = {"status", "superseded_by"}
+    rest_same = all(old.get(k) == new.get(k) for k in keys - supersede_keys)
     if (
         rest_same
         and old.get("status") == "accepted"
         and new.get("status") == "superseded"
         and old.get("superseded_by") is None
         and isinstance(new.get("superseded_by"), int)
+    ):
+        return True
+    withdraw_keys = {"status", "withdrawn_by"}
+    rest_same = all(old.get(k) == new.get(k) for k in keys - withdraw_keys)
+    withdrawn_by = new.get("withdrawn_by")
+    if (
+        rest_same
+        and old.get("status") == "accepted"
+        and new.get("status") == "withdrawn"
+        and old.get("withdrawn_by") is None
+        and isinstance(withdrawn_by, str)
+        and withdrawn_by.startswith("https://")
     ):
         return True
     pointer_keys = {"supersedes", "superseded_by"}
@@ -228,7 +240,7 @@ def _modified_problems(
         if not _frontmatter_change_allowed(old.raw, new.raw, renumbered):
             problems.append(
                 f"{path}: frontmatter of an ADR on main may change only from `accepted` to "
-                "`superseded` with `superseded_by`, or to retarget a renumbered ADR. The "
-                f"`{CORRECTION_LABEL}` label does not allow it"
+                "`superseded` with `superseded_by` or to `withdrawn` with `withdrawn_by`, or to "
+                f"retarget a renumbered ADR. The `{CORRECTION_LABEL}` label does not allow it"
             )
     return problems
